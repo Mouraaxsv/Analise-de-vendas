@@ -20,6 +20,18 @@ COLUNAS_OBRIGATORIAS = [
     "pedido_id", "data", "produto", "quantidade", "preco_unitario"
 ]
 COLUNAS = [*COLUNAS_OBRIGATORIAS, "faturamento"]
+ROTULOS_VENDAS = {
+    "pedido_id": "Pedido", "data": "Data", "produto": "Produto",
+    "quantidade": "Quantidade", "preco_unitario": "Preço unitário (R$)",
+    "faturamento": "Total do item (R$)",
+}
+CAMPOS_POR_ROTULO = {rotulo: campo for campo, rotulo in ROTULOS_VENDAS.items()}
+ROTULOS_PRODUTOS = {
+    "produto": "Produto", "unidades": "Unidades vendidas", "pedidos": "Pedidos",
+    "faturamento": "Faturamento (R$)", "preco_medio": "Preço médio (R$)",
+    "participacao": "Participação (%)", "acumulado": "Participação acumulada (%)",
+    "classe_abc": "Classe ABC",
+}
 LIMITE_BYTES = 10 * 1024 * 1024
 LIMITE_LINHAS = 100_000
 
@@ -193,7 +205,8 @@ def ler_csv(conteudo: bytes) -> pd.DataFrame:
             cabecalho = next(csv.reader(StringIO(texto), delimiter=candidato, strict=True))
         except (StopIteration, csv.Error):
             continue
-        if set(COLUNAS_OBRIGATORIAS).issubset({coluna.strip() for coluna in cabecalho}):
+        campos = [CAMPOS_POR_ROTULO.get(c.strip(), c.strip()) for c in cabecalho]
+        if set(COLUNAS_OBRIGATORIAS).issubset(campos):
             delimitador = candidato
             break
     if delimitador is None:
@@ -202,7 +215,8 @@ def ler_csv(conteudo: bytes) -> pd.DataFrame:
     leitor = csv.reader(StringIO(texto, newline=""), delimiter=delimitador, strict=True)
     registros, linhas = [], []
     try:
-        cabecalho = [coluna.strip() for coluna in next(leitor)]
+        next(leitor)
+        cabecalho = campos
         if len(set(cabecalho)) != len(cabecalho):
             raise ValueError("O cabeçalho tem nomes de colunas repetidos.")
         for valores in leitor:
@@ -228,22 +242,33 @@ def _texto_seguro_csv(valor: object) -> str:
     return texto
 
 
-def dataframe_para_csv(df: pd.DataFrame) -> bytes:
-    """Exporta seis colunas em UTF-8/BOM, ';' e vírgula decimal.
-
-    Texto que possa iniciar uma fórmula recebe um apóstrofo de segurança.
-    Esse prefixo permanece ao reimportar esses casos; textos comuns têm
-    roundtrip exato. Não usamos fórmulas para preservar zeros dos IDs.
-    """
-    exportacao = df[COLUNAS].copy()
+def dataframe_para_csv(df: pd.DataFrame, *, incluir_total: bool = True) -> bytes:
+    """Exporta itens em formato brasileiro, preservando a precisão do preço."""
+    colunas = COLUNAS if incluir_total else COLUNAS_OBRIGATORIAS
+    exportacao = df[colunas].copy()
     for coluna in ["pedido_id", "produto"]:
         exportacao[coluna] = exportacao[coluna].map(_texto_seguro_csv)
-    exportacao["data"] = pd.to_datetime(exportacao["data"]).dt.strftime("%Y-%m-%d")
-    return exportacao.to_csv(index=False, sep=";", decimal=",", lineterminator="\n").encode("utf-8-sig")
+    exportacao["data"] = exportacao["data"].dt.strftime("%d/%m/%Y")
+    for campo in ["preco_unitario", "faturamento"]:
+        if campo in exportacao:
+            exportacao[campo] = exportacao[campo].map(
+                lambda valor: np.format_float_positional(valor, min_digits=2, trim="k").replace(".", ",")
+            )
+    return exportacao.rename(columns=ROTULOS_VENDAS).to_csv(
+        index=False, sep=";", lineterminator="\n"
+    ).encode("utf-8-sig")
+
+
+def produtos_para_csv(ranking: pd.DataFrame) -> bytes:
+    exportacao = ranking[list(ROTULOS_PRODUTOS)].copy()
+    exportacao["produto"] = exportacao["produto"].map(_texto_seguro_csv)
+    return exportacao.rename(columns=ROTULOS_PRODUTOS).to_csv(
+        index=False, sep=";", decimal=",", float_format="%.2f", lineterminator="\n"
+    ).encode("utf-8-sig")
 
 
 def csv_modelo() -> bytes:
-    """Exemplo importável com os pedidos originais do projeto."""
+    """Somente os campos que a pessoa precisa preencher."""
     from dados import pedidos
 
-    return dataframe_para_csv(pedidos_para_dataframe(pedidos))
+    return dataframe_para_csv(pedidos_para_dataframe(pedidos), incluir_total=False)

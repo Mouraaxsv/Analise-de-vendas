@@ -2,6 +2,9 @@
 
 from datetime import date, timedelta
 from hashlib import sha256
+from io import BytesIO
+
+import pandas as pd
 from html import escape
 
 import streamlit as st
@@ -9,7 +12,7 @@ import streamlit as st
 from dados import pedidos
 from fontes import (
     csv_modelo, dataframe_para_csv, gerar_dados_demonstracao,
-    ler_csv, pedidos_para_dataframe,
+    ler_csv, pedidos_para_dataframe, produtos_para_csv,
 )
 from metricas import (
     analisar_dias_semana, comparar_periodos, filtrar_vendas, gerar_insights,
@@ -104,15 +107,16 @@ def base_demonstracao():
 
 
 def ajuda_csv():
-    st.caption("Uma linha por item vendido. Um pedido pode ter vários itens.")
-    st.code(
-        "pedido_id;data;produto;quantidade;preco_unitario\n"
-        "001;2026-09-24;Hambúrguer;2;20,00\n"
-        "001;2026-09-24;Refrigerante;1;6,00", language="text",
+    modelo = csv_modelo()
+    st.markdown("Preencha uma linha por produto vendido. Repita o número do pedido quando o cliente levar mais de um produto.")
+    st.dataframe(
+        pd.read_csv(BytesIO(modelo), sep=";", dtype=str, keep_default_na=False),
+        hide_index=True, width="stretch",
     )
+    st.caption("O primeiro pedido tem dois produtos. Informe o preço de uma unidade e o painel calculará o total de cada linha.")
     st.caption("CSV em UTF-8, até 10 MB e 100 mil itens. Datas em AAAA-MM-DD ou DD/MM/AAAA. Preços sem separador de milhar.")
     st.download_button(
-        "Baixar CSV de exemplo", csv_modelo(), "modelo_vendas.csv", "text/csv",
+        "Baixar modelo para preencher", modelo, "modelo_vendas.csv", "text/csv",
         icon=":material/download:", key="modelo_csv", width="stretch",
     )
 
@@ -266,12 +270,8 @@ def analisar_produtos(ranking):
         st.caption("Clique nos títulos das colunas para ordenar. Preço médio ponderado pelas unidades vendidas.")
         tabela_produtos(ranking)
         st.caption("Pedidos por produto não devem ser somados: o mesmo pedido pode conter produtos diferentes.")
-        exportacao = ranking.copy()
-        exportacao["produto"] = exportacao["produto"].map(
-            lambda x: "'" + x if x.lstrip().startswith(("=", "+", "-", "@")) or x.startswith(("\t", "\n", "\r")) else x
-        )
         st.download_button(
-            "Exportar análise de produtos", exportacao.to_csv(index=False, sep=";", decimal=",").encode("utf-8-sig"),
+            "Exportar análise de produtos", produtos_para_csv(ranking),
             "analise_produtos.csv", "text/csv", icon=":material/download:",
         )
 
@@ -345,7 +345,7 @@ def main():
             st.divider()
             st.caption(f"BASE DISPONÍVEL\n\n{intervalo(df['data'].min(), df['data'].max())}\n\n{numero(df['pedido_id'].nunique())} pedidos · {numero(df['produto'].nunique())} produtos")
         with st.expander("Formato do arquivo CSV"):
-            st.caption("Colunas: pedido_id, data, produto, quantidade, preco_unitario. Separador vírgula ou ponto e vírgula. UTF-8, até 10 MB e 100 mil itens.")
+            st.caption("Preencha Pedido, Data, Produto, Quantidade e Preço unitário (R$). Separador vírgula ou ponto e vírgula. UTF-8, até 10 MB e 100 mil itens.")
             st.download_button("Baixar modelo", csv_modelo(), "modelo_vendas.csv", "text/csv", key="modelo_sidebar", width="stretch")
 
     cabecalho(pagina)

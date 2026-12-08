@@ -8,7 +8,7 @@ import pandas as pd
 from dados import pedidos
 from fontes import (
     COLUNAS, csv_modelo, dataframe_para_csv, gerar_dados_demonstracao,
-    ler_csv, pedidos_para_dataframe,
+    ler_csv, pedidos_para_dataframe, produtos_para_csv,
 )
 
 
@@ -37,6 +37,26 @@ class FontesTests(unittest.TestCase):
         pd.testing.assert_frame_equal(df, ler_csv(dataframe_para_csv(df)))
         pd.testing.assert_frame_equal(df, ler_csv(csv_modelo()))
         self.assertTrue(csv_modelo().startswith(b"\xef\xbb\xbf"))
+
+    def test_cabecalhos_e_precisao_dos_downloads(self):
+        modelo = csv_modelo().decode("utf-8-sig").splitlines()
+        self.assertEqual(modelo[0], "Pedido;Data;Produto;Quantidade;Preço unitário (R$)")
+        self.assertIn("24/09/2026;Hambúrguer;2;20,00", modelo[1])
+        item = ler_csv(self.csv("001;2026-09-24;Café;2;4,5678\n"))
+        vendas = dataframe_para_csv(item)
+        self.assertIn("Total do item (R$)", vendas.decode("utf-8-sig"))
+        pd.testing.assert_frame_equal(item, ler_csv(vendas))
+        duplicado = modelo[0] + ";pedido_id\n" + modelo[1] + ";1\n"
+        with self.assertRaisesRegex(ValueError, "repetidos"):
+            ler_csv(duplicado.encode())
+
+    def test_ranking_exporta_unidades_e_percentuais(self):
+        from metricas import ranking_produtos
+
+        ranking = ranking_produtos(ler_csv(self.csv("1;2026-09-24;@Café;2;4,50\n")))
+        linhas = produtos_para_csv(ranking).decode("utf-8-sig").splitlines()
+        self.assertIn("Participação acumulada (%)", linhas[0])
+        self.assertEqual(linhas[1], "'@Café;2;1;9,00;4,50;100,00;100,00;A")
 
     def test_decimal_brasileiro_e_zeros_id(self):
         df = ler_csv(self.csv('001;24/09/2026;Café;2;4,50\n'))
