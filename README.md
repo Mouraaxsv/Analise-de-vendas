@@ -46,6 +46,8 @@ No ambiente na nuvem já preparado, o checkout está em `/workspace/Analise-de-v
 
 ## Usar o painel
 
+Siga o [passo a passo das quatro telas](docs/GUIA_DE_USO.md) para importar o modelo, conferir os indicadores e escolher o download adequado.
+
 1. Escolha a fonte de dados na barra lateral. Comece pela demonstração para explorar um histórico de julho a setembro de 2026, ou selecione os pedidos originais para reproduzir o exemplo inicial.
 2. Para analisar suas vendas, escolha a importação de CSV e envie um arquivo no [formato documentado](docs/DADOS.md). O painel disponibiliza um modelo para download.
 3. Ajuste o período e os produtos. O padrão é **Últimos 30 dias**, contados a partir da última data da base e limitados ao início do histórico disponível. Há também **Últimos 7 dias**, **Todo o período** e **Personalizado**; neste último, as datas ficam editáveis. As duas datas do intervalo são incluídas.

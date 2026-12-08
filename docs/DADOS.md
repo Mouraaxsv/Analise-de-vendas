@@ -18,7 +18,7 @@ Ao carregar ou trocar uma fonte, o painel seleciona os últimos 30 dias disponí
 
 ## Colunas do CSV
 
-Utilize estes nomes no cabeçalho:
+O modelo usa os títulos **Pedido**, **Data**, **Produto**, **Quantidade** e **Preço unitário (R$)**, nesta ordem. A exportação de vendas acrescenta **Total do item (R$)**. O importador também aceita os nomes técnicos abaixo. Use apenas um título por campo.
 
 | Coluna | Obrigatória | Regra | Exemplo |
 | --- | --- | --- | --- |
@@ -80,7 +80,7 @@ As exportações usam **UTF-8 com BOM**, **ponto e vírgula** como separador e *
 - **Exportar vendas** baixa os itens correspondentes aos filtros globais de período e produtos, com os campos de identificação, data, produto, quantidade, preço unitário e faturamento calculado.
 - **Baixar tabela exibida**, em **Histórico de vendas**, aplica também a busca por nome de produto ou identificador do pedido. A busca é literal, sem distinção entre maiúsculas e minúsculas, e não muda o recorte de **Exportar vendas**.
 - **Exportar análise de produtos** contém as medidas agregadas e a classificação ABC. Ele é um relatório; não deve ser confundido com um arquivo de itens para reimportação.
-- O modelo de importação utiliza os pedidos originais como exemplo.
+- O modelo de importação traz os cinco campos de preenchimento e os quatro itens dos pedidos originais. Vendas e histórico exibem também o total do item. As datas exportadas seguem DD/MM/AAAA. No ranking, os cabeçalhos identificam reais e percentuais, e as medidas decimais aparecem com duas casas.
 
 Para evitar que uma planilha interprete nomes ou identificadores como fórmulas, a exportação acrescenta um apóstrofo a textos que comecem com `=`, `+`, `-` ou `@`, inclusive após espaços, ou com tabulação e quebras de linha. Esse apóstrofo permanece caso o arquivo seja reimportado. As demais células mantêm seus valores; o CSV exportado dos itens pode ser usado novamente como fonte.
 
